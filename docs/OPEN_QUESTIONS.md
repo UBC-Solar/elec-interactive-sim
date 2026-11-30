@@ -1,7 +1,7 @@
 # Open questions
 
-Things the simulator had to guess. If you know the answer, fix the named code and the matching row in
-[ASSUMPTIONS.md](ASSUMPTIONS.md).
+Things the simulator had to guess. If you know the answer, let Lars Sawadsky know on Slack or
+fix the named code and the matching row in [ASSUMPTIONS.md](ASSUMPTIONS.md).
 
 ## Hardware
 
