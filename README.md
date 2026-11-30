@@ -1,4 +1,4 @@
-### LS: Anyone reading, edit TODO.md with ideas for changes / what would make this project better. Thanks!
+### LS: Anyone reading, edit TODO.md with ideas for changes / what would make this project better (or let me know on Slack, or make a PR). Thanks!
 
 # Cascadia electrical system: interactive simulator
 
