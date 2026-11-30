@@ -1,3 +1,5 @@
+### LS: Anyone reading, edit TODO.md with ideas for changes / what would make this project better. Thanks!
+
 # Cascadia electrical system: interactive simulator
 
 An emulated **integration test** of UBC Solar's V4 car (*Cascadia*). Every custom board (HVC, MST, DIST,
