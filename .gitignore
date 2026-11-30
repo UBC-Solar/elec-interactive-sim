@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+/run/
+# Original design files (Altium, Drive exports) are not kept here; only findings derived from them.
+reference/altium/
+reference/drive/
+reference/drive_text/
+reference/docs/
+internal/
+.work/

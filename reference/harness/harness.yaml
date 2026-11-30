@@ -1,0 +1,187 @@
+# Cascadia (V4) system-level wire harness, reconstructed from the Altium365 multi-board
+# schematic (screenshots in this folder) + "Master Wire Harnessing Document".
+#
+# Each harness entry is one physical cable: two (or more) ends, each end = device + connector
+# (+ pin numbers where the schematic shows them). `signals` lists what runs in it, with wire
+# colour from the harness doc where known. `source` notes where each fact came from; anything
+# marked `inferred: true` is my reading of an ambiguous part of the drawing.
+#
+# Devices are the blocks in the schematic. Colours in the schematic: orange = BMS boards,
+# blue = PAS (EMB) boards, red = motor/MC, yellow = lights, pink = off-the-shelf peripherals,
+# light-blue = MPPTs/arrays.
+
+devices:
+  # --- BMS (battery side) ---
+  JCT:            {group: bms, desc: "Junction board on top of battery box; LV gateway out of the pack"}
+  BATTERY_INTERNAL: {group: bms, desc: "Pack internals: MST, HVC, slaveboards, contactors, shunt, DCDC, internal supp battery (not wired in this sheet)"}
+  HV_ANDERSONS:   {group: bms, desc: "HV Anderson connectors on the pack: MOTOR (red), ARRAY/MPPT (blue)"}
+  DIST:           {group: bms, desc: "Power distribution: fans 12V+CAN out to every LV board, startup/ESTOP logic"}
+  # --- PAS (driver side) ---
+  DRD:            {group: pas, desc: "Driver display / dashboard"}
+  STR:            {group: pas, desc: "Steering wheel"}
+  TEL:            {group: pas, desc: "Telemetry (IMU, GPS, radio breakouts)"}
+  MDI:            {group: pas, desc: "Motor drive interface (RTD breakout on J5)"}
+  SUPP_PCB:       {group: pas, desc: "Horn / supplemental PCB: switches horn from its own aux battery; startup DIST toggle"}
+  # --- off-the-shelf ---
+  MOTOR:          {group: motor, desc: "Mitsuba M2096-DIII 3-phase BLDC (RTD probe, hall sensors)"}
+  MOTOR_CONTROLLER: {group: motor, desc: "Mitsuba M2096-CII; 37-pos signal connector"}
+  MPPT_A: {group: array, desc: "Elmar 7A MPPT"}
+  MPPT_B: {group: array, desc: "Elmar 7A MPPT"}
+  MPPT_C: {group: array, desc: "Elmar 7A MPPT"}
+  MPPT_D: {group: array, desc: "Elmar 7A MPPT (CAN termination end)"}
+  ARRAY_A: {group: array}
+  ARRAY_B: {group: array}
+  ARRAY_C: {group: array}
+  ARRAY_D: {group: array}
+  HORN_SUPP:      {group: aux, desc: "Bioenno 12V 4.5Ah LFP aux battery for horn"}
+  HORN:           {group: aux, desc: "Hella Sharptone"}
+  HORN_SUPP_LED:  {group: aux, desc: "Indicator LED (unconnected stub in sheet)"}
+  STARTUP_SWITCH: {group: driver, desc: "3-pos startup switch (APEM 2644LH)"}
+  DRIVER_ESTOP:   {group: driver, desc: "Driver E-stop (Omron A22E, 2NC)"}
+  EXTERNAL_ESTOP: {group: driver, desc: "Canopy/external E-stop"}
+  MC_ENABLE:      {group: driver, desc: "Motor-controller enable switch (minifit shorting plug near canopy)"}
+  PEDAL_SENSOR:   {group: driver, desc: "Accel pedal pot HRPM-A-350S (dual output ACC_IN1/ACC_IN2)"}
+  BRAKE_SENSOR:   {group: driver, desc: "Brake switch (quickconnect)"}
+  MOTOROLA_RADIO: {group: driver, desc: "Driver radio BPR50dx"}
+  BACKUP_CAM_DISPLAY: {group: driver}
+  BACKUP_CAMERA:  {group: driver}
+  MEM:            {group: telemetry, desc: "Kvaser Memorator 2xHS (CAN logger), 2x DB-9"}
+  USB_PD:         {group: telemetry, desc: "USB-PD power for RPi/hotspot"}
+  RPI:            {group: telemetry, desc: "Raspberry Pi (cellular bridge, UART from TEL)"}
+  NETGEAR_HOTSPOT: {group: telemetry}
+  HOTSPOT_ANTENNA: {group: telemetry}
+  GPS_ANTENNA:    {group: telemetry}
+  COMMERCIAL_FAN: {group: aux, desc: "Unconnected in sheet"}
+  FRONT_LEFT_TRUFLEX:  {group: lights, colour: amber}
+  SIDE_LEFT_TRUFLEX:   {group: lights, colour: amber}
+  FRONT_RIGHT_TRUFLEX: {group: lights, colour: amber}
+  SIDE_RIGHT_TRUFLEX:  {group: lights, colour: amber}
+  BACK_LEFT_TRUFLEX:   {group: lights, colour: red}
+  BACK_RIGHT_TRUFLEX:  {group: lights, colour: red}
+  CANOPY_TRUFLEXES:    {group: lights, colour: "red + white"}
+
+harnesses:
+  # ---------------- JCT <-> DIST trunk (crosses battery side -> driver side) ----------------
+  - id: JCT-DIST
+    ends: [{dev: JCT, conn: J2.5}, {dev: DIST, conn: J2.1}]
+    signals:
+      - {name: "12V", pins: [1], colour: red}
+      - {name: GND, pins: [5], colour: black}
+      - {name: CANH, pins: [7], colour: green}
+      - {name: CANL, pins: [8], colour: white}
+      - {name: SUPP_BATT, pins: [11, 12], desc: "Supplemental battery"}
+      - {name: JCT_CONNECTION, pins: [2, 3, 4, 6, 9, 10], desc: "JCT connection (misc control, see JCT/DIST schematic)"}
+    source: "screenshot 01-44-27/01-44-55: 'Power (12V, GND) [1,5]', 'CANH, CANL [7,8]', 'Supplemental Battery [11,12]', 'JCT Connection [2,3,4,6,9,10]'. Pin-per-signal split inside [1,5] and [7,8] is inferred."
+  - id: ESTOP-LOOP
+    ends: [{dev: DIST, conn: J6.12}, {dev: JCT, conn: J2.7}, {dev: EXTERNAL_ESTOP, conn: OUT}]
+    signals: [{name: ESTOP}]
+    source: "screenshot 01-44-27 (DIST J6.12 <-> JCT J2.7 'ESTOP'); EXTERNAL_ESTOP 'Entry 3' joins the same bus (01-45-29)"
+    inferred: true
+
+  # ---------------- JCT -> MPPT CAN/12V daisy chain ----------------
+  - id: JCT-MPPT_A
+    ends: [{dev: JCT, conn: J2.4}, {dev: MPPT_A, conn: 12V_CAN_IN}]
+    signals: [{name: "12V"}, {name: GND}, {name: CANH}, {name: CANL}]
+    desc: "MPPT 12V and CAN; 4-pos minifit at JCT, 6-pos microfit at MPPTs"
+  - {id: MPPT_A-MPPT_B, ends: [{dev: MPPT_A, conn: 12V_CAN_OUT}, {dev: MPPT_B, conn: 12V_CAN_IN}], signals: [{name: "12V"}, {name: GND}, {name: CANH}, {name: CANL}]}
+  - {id: MPPT_B-MPPT_C, ends: [{dev: MPPT_B, conn: 12V_CAN_OUT}, {dev: MPPT_C, conn: 12V_CAN_IN}], signals: [{name: "12V"}, {name: GND}, {name: CANH}, {name: CANL}]}
+  - {id: MPPT_C-MPPT_D, ends: [{dev: MPPT_C, conn: 12V_CAN_OUT}, {dev: MPPT_D, conn: 12V_CAN_IN}], signals: [{name: "12V"}, {name: GND}, {name: CANH}, {name: CANL}],
+     note: "MPPT_D 12V_CAN_OUT unconnected; MPPT D holds one of the two 120R CAN terminations (other is on STR, split)"}
+
+  # ---------------- HV ----------------
+  - id: HV-MOTOR
+    ends: [{dev: HV_ANDERSONS, conn: MOTOR}, {dev: MOTOR_CONTROLLER, conn: "MOTOR+/-"}]
+    signals: [{name: "MOTOR+"}, {name: "MOTOR-"}]
+    hv: true
+  - id: HV-ARRAY-BUS
+    ends: [{dev: HV_ANDERSONS, conn: ARR}, {dev: MPPT_A, conn: "BAT+/-"}, {dev: MPPT_B, conn: "BAT+/-"}, {dev: MPPT_C, conn: "BAT+/-"}, {dev: MPPT_D, conn: "BAT+/-"}]
+    signals: [{name: "ARR+"}, {name: "ARR-"}]
+    hv: true
+    desc: "C_49: pack array Anderson feeds all four MPPT battery-side outputs in parallel"
+  - {id: ARRAY_A-MPPT_A, ends: [{dev: ARRAY_A, conn: "ARR+/-"}, {dev: MPPT_A, conn: "ARR+/-"}], signals: [{name: "ARR+"}, {name: "ARR-"}], hv: true}
+  - {id: ARRAY_B-MPPT_B, ends: [{dev: ARRAY_B, conn: "ARR+/-"}, {dev: MPPT_B, conn: "ARR+/-"}], signals: [{name: "ARR+"}, {name: "ARR-"}], hv: true}
+  - {id: ARRAY_C-MPPT_C, ends: [{dev: ARRAY_C, conn: "ARR+/-"}, {dev: MPPT_C, conn: "ARR+/-"}], signals: [{name: "ARR+"}, {name: "ARR-"}], hv: true}
+  - {id: ARRAY_D-MPPT_D, ends: [{dev: ARRAY_D, conn: "ARR+/-"}, {dev: MPPT_D, conn: "ARR+/-"}], signals: [{name: "ARR+"}, {name: "ARR-"}], hv: true}
+  - id: MOTOR-PHASES
+    ends: [{dev: MOTOR, conn: "A/B/C"}, {dev: MOTOR_CONTROLLER, conn: "A/B/C Terminal"}]
+    signals: [{name: A, colour: red}, {name: B, colour: white}, {name: C, colour: black}]
+    hv: true
+  - {id: MOTOR-HALL, ends: [{dev: MOTOR, conn: Hall Sensor}, {dev: MOTOR_CONTROLLER, conn: Hall Sensor}], signals: [{name: HALL}]}
+
+  # ---------------- DIST fan-out (12V + CAN to every LV board) ----------------
+  - id: DIST-DRD
+    ends: [{dev: DIST, conn: J6.1}, {dev: DRD, conn: J1.1}]
+    signals: [{name: "12V", colour: red}, {name: GND, colour: black}, {name: CANH, colour: green}, {name: CANL, colour: white}]
+    desc: "C_35 POWER and CAN"
+  - id: DIST-DRD-FAULT
+    ends: [{dev: DIST, conn: J6.7}, {dev: DRD, conn: J1.3}]
+    signals: [{name: BMS_FLT, colour: yellow}, {name: SUPP_FLT, colour: brown}]
+    desc: "DRD FAULT / BMS FAULT: drives the DRD BPS-fault indicator"
+  - id: DIST-MDI
+    ends: [{dev: DIST, conn: J6.3}, {dev: MDI, conn: J0.1}]
+    signals: [{name: "12V", colour: red}, {name: GND, colour: black}, {name: CANH, colour: green}, {name: CANL, colour: white}]
+  - id: DIST-TEL
+    ends: [{dev: DIST, conn: J6.5}, {dev: TEL, conn: J1.1}]
+    signals: [{name: "12V", colour: red}, {name: GND, colour: black}, {name: CANH, colour: green}, {name: CANL, colour: white}]
+    desc: "TEL MUX POWER and CAN"
+  - id: DIST-STARTUP
+    ends: [{dev: DIST, conn: J6.10}, {dev: STARTUP_SWITCH, conn: OUT}]
+    signals: [{name: STARTUP}]
+  - id: DIST-DRIVER_ESTOP
+    ends: [{dev: DIST, conn: J6.11}, {dev: DRIVER_ESTOP, conn: OUT}]
+    signals: [{name: ESTOP}]
+  - id: DIST-SUPP
+    ends: [{dev: DIST, conn: J6.8}, {dev: SUPP_PCB, conn: "DIST TOGGLE + 12V ISO"}]
+    signals: [{name: "DIST+ (startup toggle)"}, {name: "DIST-"}, {name: "12V_ISO (DIST OUT 12V)"}, {name: GND}]
+    desc: "18AWG. 2x 2-pos minifit at SUPP, 4-pos at DIST"
+
+  # ---------------- SUPP / horn ----------------
+  - {id: HORN_SUPP-SUPP, ends: [{dev: HORN_SUPP, conn: POWER}, {dev: SUPP_PCB, conn: 12V_SUPP}], signals: [{name: "12V", colour: red/white}, {name: GND, colour: black}], desc: "18AWG, 2-pos megafit"}
+  - {id: SUPP-HORN, ends: [{dev: SUPP_PCB, conn: HORN}, {dev: HORN, conn: OUT}], signals: [{name: "HORN+"}, {name: "HORN-"}]}
+  - id: SUPP-STR
+    ends: [{dev: SUPP_PCB, conn: HORN ENABLE}, {dev: STR, conn: "J1.1", pins: [3, 7]}]
+    signals: [{name: "HORN+"}, {name: HORN_EN}]
+    desc: "2 spare slots in STR 8-pos minifit"
+
+  # ---------------- DRD peripherals ----------------
+  - id: DRD-STR
+    ends: [{dev: DRD, conn: J1.8}, {dev: STR, conn: J1.1, pins: [1, 2, 4, 5, 6]}]
+    signals: [{name: "12V", colour: red}, {name: GND, colour: black}, {name: CANH, colour: green}, {name: CANL, colour: white}, {name: PTT, colour: yellow}, {name: "MIC+/AGND", colour: brown}]
+    desc: "Quickconnect (steering wheel removable). 6-pos at DRD, 8-pos at STR"
+  - {id: DRD-ACCEL, ends: [{dev: DRD, conn: J1.9}, {dev: PEDAL_SENSOR, conn: OUT}], signals: [{name: "5V", colour: red}, {name: GND, colour: black}, {name: ACC_IN1, colour: brown}, {name: ACC_IN2, colour: yellow}]}
+  - {id: DRD-BRAKE, ends: [{dev: DRD, conn: J1.6}, {dev: BRAKE_SENSOR, conn: OUT}], signals: [{name: BRK_IN, colour: red}, {name: GND, colour: black}]}
+  - {id: DRD-CAM, ends: [{dev: DRD, conn: J1.7}, {dev: BACKUP_CAM_DISPLAY, conn: IN}], signals: [{name: CAM_POWER}]}
+  - {id: CAMDISP-CAM, ends: [{dev: BACKUP_CAM_DISPLAY, conn: CAM}, {dev: BACKUP_CAMERA, conn: IN}], signals: [{name: BACKUP_CAM}]}
+  - {id: DRD-RADIO-IN, ends: [{dev: DRD, conn: J7.1}, {dev: MOTOROLA_RADIO, conn: Radio_I}], signals: [{name: "Radio In (3.5mm)"}]}
+  - {id: DRD-RADIO-OUT, ends: [{dev: DRD, conn: J7.2}, {dev: MOTOROLA_RADIO, conn: Radio_O}], signals: [{name: "Radio Out (2.5mm)"}]}
+  - {id: DRD-SIDE_LTS,  ends: [{dev: DRD, conn: J1.4, pins: [3, 4]}, {dev: SIDE_LEFT_TRUFLEX, conn: OUT}],   signals: [{name: SIDE_LTS}]}
+  - {id: DRD-FRONT_LTS, ends: [{dev: DRD, conn: J1.4, pins: [7, 8]}, {dev: FRONT_LEFT_TRUFLEX, conn: OUT}],  signals: [{name: FRONT_LTS}]}
+  - {id: DRD-FRONT_RTS, ends: [{dev: DRD, conn: J1.4, pins: [5, 6]}, {dev: FRONT_RIGHT_TRUFLEX, conn: OUT}], signals: [{name: FRONT_RTS}]}
+  - {id: DRD-SIDE_RTS,  ends: [{dev: DRD, conn: J1.4, pins: [1, 2]}, {dev: SIDE_RIGHT_TRUFLEX, conn: OUT}],  signals: [{name: SIDE_RTS}]}
+  - {id: DRD-CANOPY_BRK, ends: [{dev: DRD, conn: J1.5, pins: [7, 8]}, {dev: CANOPY_TRUFLEXES, conn: RED_OUT}],   signals: [{name: CANOPY_BRK}]}
+  - {id: DRD-CANOPY_FLT, ends: [{dev: DRD, conn: J1.5, pins: [3, 4]}, {dev: CANOPY_TRUFLEXES, conn: WHITE_OUT}], signals: [{name: CANOPY_FLT}], inferred: true}
+  - {id: DRD-BRK_LTS, ends: [{dev: DRD, conn: J1.5, pins: [5, 6]}, {dev: BACK_LEFT_TRUFLEX, conn: OUT}],  signals: [{name: BRK_LTS}], inferred: true}
+  - {id: DRD-BRK_RTS, ends: [{dev: DRD, conn: J1.5, pins: [1, 2]}, {dev: BACK_RIGHT_TRUFLEX, conn: OUT}], signals: [{name: BRK_RTS}], inferred: true}
+
+  # ---------------- MDI ----------------
+  - id: MDI-MC
+    ends: [{dev: MDI, conn: J5.1}, {dev: MOTOR_CONTROLLER, conn: "37 pos Connector"}]
+    signals: [{name: ACCEL}, {name: REGEN}, {name: DIR}, {name: ECO}, {name: "MC_ENABLE / main switch"}, {name: "ROT (speed pulse)"}, {name: "bits / misc (16 signals total)"}]
+    desc: "16-pos minifit (MDI) to 37-pin MC connector"
+  - {id: MDI-MC_ENABLE, ends: [{dev: MC_ENABLE, conn: OUT}, {dev: MDI, conn: J5.2}], signals: [{name: "12V_ON", colour: white}, {name: "12V_OFF", colour: black}], desc: "MC_ENABLE SWITCH: shorting plug near canopy"}
+  - id: MOTOR-RTD
+    ends: [{dev: MOTOR, conn: RTD Probe}, {dev: MDI, conn: RTD_SENSOR}]
+    signals: [{name: "FORCE+"}, {name: "RTD_IN+"}, {name: "RTD_IN-/FORCE-"}]
+    desc: "3-wire PT1000 RTD to MAX31865 breakout"
+
+  # ---------------- TEL ----------------
+  - id: TEL-MEM
+    ends: [{dev: TEL, conn: J1.2}, {dev: MEM, conn: "DB-9 x2"}]
+    signals: [{name: "12V"}, {name: GND}, {name: CANH}, {name: CANL}]
+    desc: "Power and CAN. One DB-9 is 12V/GND, the other CANH/CANL"
+  - {id: TEL-USB_PD, ends: [{dev: TEL, conn: J1.4}, {dev: USB_PD, conn: PWR IN}], signals: [{name: "12V"}, {name: GND}]}
+  - {id: USB_PD-RPI, ends: [{dev: USB_PD, conn: OUT}, {dev: RPI, conn: POWER IN}], signals: [{name: USB_PD}]}
+  - {id: RPI-HOTSPOT, ends: [{dev: RPI, conn: HOTSPOT}, {dev: NETGEAR_HOTSPOT, conn: RPI}], signals: [{name: "USB/ethernet"}], inferred: true}
+  - {id: HOTSPOT-ANT, ends: [{dev: HOTSPOT_ANTENNA, conn: OUT}, {dev: NETGEAR_HOTSPOT, conn: IN}], signals: [{name: RF}]}
+  - {id: TEL-GPS-ANT, ends: [{dev: GPS_ANTENNA, conn: OUT}, {dev: TEL, conn: GPS}], signals: [{name: RF}]}
+  - {id: TEL-RPI-UART, ends: [{dev: TEL, conn: "UART testpoints (USART2)"}, {dev: RPI, conn: GPIO UART}], signals: [{name: TX}, {name: RX}, {name: GND}], source: "harness doc: 'UART jumper wires attach onto TEL testpoints'", inferred: true}
